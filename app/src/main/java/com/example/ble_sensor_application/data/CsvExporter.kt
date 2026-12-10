@@ -12,6 +12,28 @@ import java.io.FileWriter
  */
 class CsvExporter(private val context: Context) {
 
+    fun importSessionFromCsv(uri: Uri): List<AngleSample>? {
+        return try {
+            val samples = mutableListOf<AngleSample>()
+            context.contentResolver.openInputStream(uri)?.bufferedReader()?.useLines { lines ->
+                // Skip the header line
+                lines.drop(1).forEach { line ->
+                    val parts = line.split(",")
+                    if (parts.size >= 3) {
+                        val timestamp = parts[0].toLongOrNull() ?: 0L
+                        val algo1 = parts[1].toFloatOrNull() ?: 0f
+                        val algo2 = parts[2].toFloatOrNull() ?: 0f
+                        samples.add(AngleSample(timestamp, algo1, algo2))
+                    }
+                }
+            }
+            samples.ifEmpty { null }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
+    }
+
     fun exportSessionToCsv(sessionData: List<AngleSample>): Uri? {
         if (sessionData.isEmpty()) return null
 
@@ -24,8 +46,8 @@ class CsvExporter(private val context: Context) {
             writer.append("timestamp_ns,algo1_angle_deg,algo2_angle_deg\n")
 
             // Write Rows
-            for (sample in sessionData) {
-                writer.append("${sample.timestamp},${sample.algo1Angle},${sample.algo2Angle}\n")
+            for ((timestamp, algo1Angle, algo2Angle) in sessionData) {
+                writer.append("$timestamp,$algo1Angle,$algo2Angle\n")
             }
 
             writer.flush()

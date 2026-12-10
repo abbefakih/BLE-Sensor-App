@@ -5,9 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.example.ble_sensor_application.MainActivity
@@ -68,7 +66,9 @@ class RecordingService : Service() {
         recordingJob = serviceScope.launch {
             try {
                 // 1. Create a new session in the database
-                currentSessionId = database.sensorDao().insertSession(SessionEntity(sensorSource = source))
+                val newSessionId = database.sensorDao().insertSession(SessionEntity(sensorSource = source))
+                currentSessionId = newSessionId
+                _activeSessionId.value = newSessionId
 
                 // 2. Connect and start streaming
                 if (source == SensorSource.POLAR_BLE) {
@@ -102,6 +102,7 @@ class RecordingService : Service() {
 
     private fun stopRecording() {
         _isRecording.value = false
+        _activeSessionId.value = null
         val jobToCancel = recordingJob
         recordingJob = null
 
@@ -139,15 +140,13 @@ class RecordingService : Service() {
     }
 
     private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Sensor Recording",
-                NotificationManager.IMPORTANCE_LOW
-            )
-            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            manager.createNotificationChannel(channel)
-        }
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            "Sensor Recording",
+            NotificationManager.IMPORTANCE_LOW
+        )
+        val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+        manager.createNotificationChannel(channel)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -165,5 +164,8 @@ class RecordingService : Service() {
 
         private val _currentSource = MutableStateFlow(SensorSource.INTERNAL)
         val currentSource: StateFlow<SensorSource> = _currentSource.asStateFlow()
+        
+        private val _activeSessionId = MutableStateFlow<Long?>(null)
+        val activeSessionId: StateFlow<Long?> = _activeSessionId.asStateFlow()
     }
 }

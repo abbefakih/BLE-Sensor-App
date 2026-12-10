@@ -13,3 +13,10 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+**/build/
+.gradle/
+local.properties
+.idea/
+*.iml
+.DS_Store

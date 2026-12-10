@@ -1,5 +1,6 @@
 package com.example.ble_sensor_application.data
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.util.Log
 import com.example.ble_sensor_application.domain.AngleSample
@@ -17,8 +18,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.rx3.awaitFirst
 import kotlinx.coroutines.withTimeout
+import kotlin.time.Duration.Companion.milliseconds
 
-class PolarBLEService(private val context: Context) : SensorRepository {
+class PolarBLEService(context: Context) : SensorRepository {
 
     private val api: PolarBleApi = PolarBleApiDefaultImpl.defaultImplementation(
         context.applicationContext, // Use applicationContext instead of Service context
@@ -79,7 +81,7 @@ class PolarBLEService(private val context: Context) : SensorRepository {
 
         try {
             Log.d("PolarBLEService", "Scanning for nearby Polar sensors...")
-            val deviceInfo = withTimeout(15_000L) {
+            val deviceInfo = withTimeout(15_000L.milliseconds) {
                 api.searchForDevice()
                     .toObservable()
                     .doOnNext { Log.d("PolarBLEService", "Discovered: ${it.name} (${it.deviceId})") }
@@ -102,7 +104,7 @@ class PolarBLEService(private val context: Context) : SensorRepository {
         try {
             api.connectToDevice(deviceId)
             // Wait until GATT discovery completes and FEATURE_POLAR_ONLINE_STREAMING is ready
-            withTimeout(15_000L) {
+            withTimeout(15_000L.milliseconds) {
                 deferred.await()
             }
         } catch (e: Exception) {
@@ -124,10 +126,11 @@ class PolarBLEService(private val context: Context) : SensorRepository {
 
 
 
+    @SuppressLint("CheckResult")
     override fun startStreaming(): Flow<AngleSample> = callbackFlow {
         val deviceId = connectedDeviceId
         if (deviceId == null) {
-            close(SensorError.DisconnectedMidRecording)
+            close(SensorError.DisconnectedMidRecording())
             return@callbackFlow
         }
 
